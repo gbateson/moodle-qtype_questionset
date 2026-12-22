@@ -1,0 +1,45 @@
+.que.questionset .feedbackspan {
+    display: block;
+    max-width: 70%;
+    background: #fff3bf;
+    padding: 0.5em;
+    margin-top: 1em;
+    box-shadow: 0.5em 0.5em 1em #000;
+}
+
+.que.questionset .answer .specificfeedback {
+    display: inline;
+    padding: 0 0.7em;
+    background: #fff3bf;
+}
+
+.que.questionset .answer .specificfeedback * {
+    display: inline;
+    background: #fff3bf;
+}
+
+.que.questionset .answer .specificfeedback script {
+    display: none;
+}
+
+.que.questionset .answer div.r0,
+.que.questionset .answer div.r1 {
+    padding: 0.3em;
+}
+
+.que.questionset table.answer {
+    margin-bottom: 0;
+    width: 100%;
+}
+
+.que.questionset .questionset-range {
+    font-weight: bold;
+    margin-bottom: 0.5em;
+}
+
+/* The quiz gives navigation buttons a fixed width, which is too narrow for a range like 10–12. */
+.path-mod-quiz #mod_quiz_navblock .qnbutton.questionset-navbutton {
+    width: auto;
+    min-width: 30px;
+    padding: 0 0.4em;
+}
