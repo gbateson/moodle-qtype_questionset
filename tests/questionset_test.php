@@ -67,10 +67,14 @@ final class questionset_test extends \advanced_testcase {
         $generator = $this->getDataGenerator();
         $this->questiongenerator = $generator->get_plugin_generator('core_question');
         $this->course = $generator->create_course();
-        $qbank = $generator->create_module('qbank', ['course' => $this->course->id]);
-        $this->category = $this->questiongenerator->create_question_category(
-            ['contextid' => \context_module::instance($qbank->cmid)->id],
-        );
+        if (\core_component::get_component_directory('mod_qbank')) {
+            $qbank = $generator->create_module('qbank', ['course' => $this->course->id]);
+            $context = \context_module::instance($qbank->cmid);
+        } else {
+            // Before Moodle 5.0, questions are kept in the course.
+            $context = \context_course::instance($this->course->id);
+        }
+        $this->category = $this->questiongenerator->create_question_category(['contextid' => $context->id]);
     }
 
     /**
@@ -305,6 +309,7 @@ final class questionset_test extends \advanced_testcase {
     /**
      * Test numbering and marking in a quiz.
      *
+     * @dataProvider random_provider
      * @param bool $random whether the set should be picked at random.
      * @param float $expectedmark the expected mark. Random slots are worth 1 mark by default.
      */
@@ -331,6 +336,7 @@ final class questionset_test extends \advanced_testcase {
     /**
      * Test that the navigation script is added to quiz attempt pages, and only there.
      *
+     * @dataProvider random_provider
      * @param bool $random whether the set should be picked at random.
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('random_provider')]
@@ -420,7 +426,13 @@ final class questionset_test extends \advanced_testcase {
         global $DB;
         $quiz = $this->create_quiz(false);
         $before = $DB->count_records('question');
-        \core_courseformat\formatactions::cm($this->course)->duplicate($quiz->cmid);
+        $actions = \core_courseformat\formatactions::cm($this->course);
+        if (method_exists($actions, 'duplicate')) {
+            $actions->duplicate($quiz->cmid);
+        } else {
+            // Before Moodle 5.3.
+            duplicate_module($this->course, get_fast_modinfo($this->course)->get_cm($quiz->cmid));
+        }
         $this->assertEquals($before, $DB->count_records('question'));
     }
 

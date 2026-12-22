@@ -1,6 +1,6 @@
 # Question set (qtype_questionset)
 
-A question type for Moodle 5.3. A question set is a stimulus (an image, a recording or a passage) with several questions about it. It is one entry in the question bank, so it stays together, can be moved as a block, and can be picked by a random question. Each sub-question takes up one question number in a quiz.
+A question type for Moodle 4.5 to 5.3. A question set is a stimulus (an image, a recording or a passage) with several questions about it. It is one entry in the question bank, so it stays together, can be moved as a block, and can be picked by a random question. Each sub-question takes up one question number in a quiz.
 
 It extends the core Embedded answers (Cloze) question type, and uses the same codes for sub-questions.
 
@@ -8,7 +8,7 @@ Status: alpha. Try it on a test site first.
 
 ## Install
 
-Go to Site administration > Plugins > Install plugins and upload the zip file. Or unzip it into `public/question/type/`, so that you have `public/question/type/questionset/version.php`, then visit Site administration.
+Go to Site administration > Plugins > Install plugins and upload the zip file. Or unzip it into `public/question/type/`, so that you have `public/question/type/questionset/version.php`, then visit Site administration. In Moodle 4.5 and 5.0, there is no `public` folder, so use `question/type/`.
 
 ## Number codes
 
@@ -43,6 +43,8 @@ AI makes mistakes, so check the questions and listen to the audio before student
 - There is no support for the Moodle app yet.
 
 ## Tests
+
+In Moodle 4.5 and 5.0, leave out `public/`.
 
     vendor/bin/phpunit --filter questionset_test public/question/type/questionset/tests/questionset_test.php
 

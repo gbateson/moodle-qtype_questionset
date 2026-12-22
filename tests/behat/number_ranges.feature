@@ -17,20 +17,17 @@ Feature: Show the range of numbers for question sets in a quiz
     And the following "activities" exist:
       | activity | name   | course | idnumber | questionsperpage |
       | quiz     | Quiz 1 | C1     | quiz1    | 0                |
-      | qbank    | Bank 1 | C1     | bank1    |                  |
     And the following "question categories" exist:
-      | contextlevel    | reference | name           |
-      | Activity module | bank1     | Test questions |
+      | contextlevel | reference | name           |
+      | Course       | C1        | Test questions |
     And the following "questions" exist:
       | questioncategory | qtype       | name   | template |
       | Test questions   | truefalse   | First  |          |
       | Test questions   | questionset | Set    | three    |
       | Test questions   | truefalse   | Last   |          |
-    And quiz "Quiz 1" contains the following questions:
-      | question | page |
-      | First    | 1    |
-      | Set      | 2    |
-      | Last     | 3    |
+    And quiz "Quiz 1" contains the main question "First" on page "1"
+    And quiz "Quiz 1" contains the main question "Set" on page "2"
+    And quiz "Quiz 1" contains the main question "Last" on page "3"
 
   @javascript
   Scenario: The navigation button, information box and summary table show the range
