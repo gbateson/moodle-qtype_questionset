@@ -39,6 +39,7 @@ jobs:
           - php: '8.4'
             moodle-branch: 'MOODLE_503_STABLE'
             database: 'pgsql'
+            aibridge: true
 
     steps:
       - name: Check out repository code
@@ -62,7 +63,9 @@ jobs:
           echo "NVM_DIR=$HOME/.nvm" >> $GITHUB_ENV
 
       - name: Install moodle-plugin-ci
+        # The AI bridge is optional, so one job has it, and the other does not.
         run: |
+          ${{ matrix.aibridge && 'moodle-plugin-ci add-plugin gbateson/moodle-tool_aibridge' || '' }}
           moodle-plugin-ci install --plugin ./plugin --db-host=127.0.0.1
         env:
           DB: ${{ matrix.database }}

@@ -27,6 +27,14 @@ Example:
 
 Use `<question type="questionset">` with the Cloze codes in the question text. To convert a Cloze question, export it, change `type="cloze"` to `type="questionset"`, and import the file. Exports put each sub-question in its own `<subquestion index="1">` element, and these can be imported too.
 
+## Generate question sets with AI
+
+This is optional. It needs two other plugins: the [AI bridge](https://github.com/gbateson/moodle-tool_aibridge) (tool_aibridge) and the [Vocabulary activity](https://github.com/gbateson/moodle-mod_vocab) (mod_vocab).
+
+This plugin adds a prompt, "TOEIC R&L (Part 3): Conversations as question sets", and an output format to the AI bridge's library. The question bank tool of the Vocabulary activity can use them to write conversations with three questions each, and make the audio with a different voice for each speaker. If "Question set" is not in the tool's list of question types, an administrator can add it in the settings of the Vocabulary activity.
+
+AI makes mistakes, so check the questions and listen to the audio before students use them. To change the prompt or the format, copy them in the AI bridge's library, and edit the copy.
+
 ## Known limits
 
 - The question information box, the quiz navigation button and the attempt summary table use JavaScript to show the range. Without it, they show only the first number.

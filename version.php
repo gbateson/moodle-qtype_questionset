@@ -27,11 +27,11 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'qtype_questionset';
-$plugin->version = 2026122202;
+$plugin->version = 2026122203;
 $plugin->requires = 2026100500;
 $plugin->supported = [503, 503];
 $plugin->maturity = MATURITY_ALPHA;
-$plugin->release = '0.1.2';
+$plugin->release = '0.2.0';
 $plugin->dependencies = [
     'qtype_multianswer' => 2026100500,
 ];
