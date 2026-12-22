@@ -342,7 +342,8 @@ final class questionset_test extends \advanced_testcase {
         $this->assertSame([], hook_callbacks::get_set_lengths(0));
 
         $_GET['attempt'] = $attempt->id;
-        foreach (['mod-quiz-attempt' => true, 'mod-quiz-reviewquestion' => true, 'mod-quiz-view' => false] as $pagetype => $expected) {
+        $pagetypes = ['mod-quiz-attempt' => true, 'mod-quiz-reviewquestion' => true, 'mod-quiz-view' => false];
+        foreach ($pagetypes as $pagetype => $expected) {
             $PAGE = new \moodle_page();
             $PAGE->set_url('/');
             $PAGE->set_context(\context_module::instance($quiz->cmid));
@@ -428,7 +429,9 @@ final class questionset_test extends \advanced_testcase {
         $PAGE->set_url('/question/bank/editquestion/question.php');
         $question = question_bank::load_question_data($this->create_set()->id);
         $question->beingcopied = false;
-        $question->formoptions = (object) ['canedit' => true, 'canmove' => false, 'cansaveasnew' => false, 'repeatelements' => true];
+        $question->formoptions = (object) [
+            'canedit' => true, 'canmove' => false, 'cansaveasnew' => false, 'repeatelements' => true,
+        ];
         $contexts = new \core_question\local\bank\question_edit_contexts(
             \context::instance_by_id($this->category->contextid),
         );
