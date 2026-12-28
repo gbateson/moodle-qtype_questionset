@@ -463,4 +463,209 @@ final class questionset_test extends \advanced_testcase {
         $data['questiontext']['text'] .= ' [[Q2]]';
         $this->assertStringContainsString('[[Q2]]', $form->validation($data, [])['questiontext']);
     }
+
+    public function test_extract_embedded_questions(): void {
+        $extract = fn($text) => \qtype_questionset::extract_question(['text' => $text, 'format' => FORMAT_HTML]);
+
+        $question = $extract('{2:ORD:A~B} {1:SA:=x} {:ORDERING_H:C &amp; D~E\~F~<b>G</b>} {1:SA:=x} {1:NOSUCH:a~b}');
+        $this->assertEquals('{#1} {#2} {#3} {#4} {1:NOSUCH:a~b}', $question->questiontext['text']);
+        $this->assertEquals(5, $question->defaultmark);
+        $subquestions = $question->options->questions;
+        $this->assertEquals([1, 2, 3, 4], array_keys($subquestions));
+        $this->assertEquals(
+            ['ordering', 'shortanswer', 'ordering', 'shortanswer'],
+            array_column($subquestions, 'qtype'),
+        );
+        $this->assertEquals('{2:ORD:A~B}', $subquestions[1]->questiontext['text']);
+        $this->assertEquals(['C & D', 'E~F', '<b>G</b>'], array_column($subquestions[3]->answer, 'text'));
+        $this->assertEquals([], \qtype_questionset::validate_question($question));
+
+        // Embedded codes inside a standard code are part of its answer.
+        $question = $extract('{1:SA:=see {1:ORD:A}');
+        $this->assertEquals(['shortanswer'], array_column($question->options->questions, 'qtype'));
+
+        // Errors are reported for the correct sub-question.
+        $errors = \qtype_questionset::validate_question($extract('{1:SA:=x} {1:ORD:A} {1:SA:x} {1:ORD:A~A} {1:ORD:}'));
+        $this->assertEquals(
+            ['sub_2_answer[0]', 'sub_3_fraction[0]', 'sub_4_answer[0]', 'sub_5_answer[0]'],
+            array_keys($errors),
+        );
+        $this->assertEquals(['questiontext'], array_keys(\qtype_questionset::validate_question($extract('Nothing'))));
+    }
+
+    public function test_embeddable_manager(): void {
+        $this->assertInstanceOf(embeddable\ordering::class, embeddable_manager::get('ordering'));
+        $this->assertNull(embeddable_manager::get('shortanswer'));
+        $this->assertNull(embeddable_manager::get('essay'));
+        $this->assertEquals('ordering', embeddable_manager::get_codes()['ORD']);
+    }
+
+    public function test_embedded_ordering_attempt(): void {
+        $question = question_bank::load_question($this->create_set('withordering')->id);
+        $this->assertCount(3, $question->subquestions);
+        $this->assertInstanceOf(\qtype_ordering_question::class, $question->subquestions[2]);
+        $ids = array_keys($question->subquestions[2]->answers);
+        $keys = array_column($question->subquestions[2]->answers, 'md5key');
+        $fieldname = 'sub2_response_' . $question->subquestions[2]->id;
+
+        $quba = question_engine::make_questions_usage_by_activity('core_question', \context_system::instance());
+        $quba->set_preferred_behaviour('deferredfeedback');
+        $slot = $quba->add_question($question);
+        $quba->start_question($slot);
+        $summary = $quba->get_question_summary($slot);
+        $this->assertStringContainsString('Beta } ~ B', $summary);
+        $this->assertStringNotContainsString('ERR', $summary);
+        $this->assertStringNotContainsString('ORDERING', $summary);
+
+        $correct = $quba->get_correct_response($slot);
+        $this->assertEquals(implode(',', $keys), $correct[$fieldname]);
+
+        // During the attempt, the page must not give away the right answer.
+        $options = new question_display_options();
+        $options->hide_all_feedback();
+        $html = $quba->render_question($slot, $options, '4');
+        $this->assertStringContainsString('name="' . $quba->get_field_prefix($slot) . $fieldname . '"', $html);
+        $this->assertStringContainsString('class="que ordering questionset-embedded"', $html);
+        $this->assertStringNotContainsString('ORDERING:', $html);
+        $this->assertStringNotContainsString('questionset-mark', $html);
+        $this->assertStringNotContainsString(implode(',', $ids), $html);
+
+        // Two items are swapped, so one of three is in the correct position.
+        $response = [$fieldname => implode(',', [$keys[1], $keys[0], $keys[2]])] + $correct;
+        $quba->process_action($slot, $response);
+        // The order that was submitted is the one that is displayed.
+        $this->assertStringContainsString('value="' . $response[$fieldname] . '"', $quba->render_question($slot, $options));
+        $quba->finish_question($slot);
+        $this->assertEqualsWithDelta(3, $quba->get_question_mark($slot), 0.00001);
+        $this->assertStringContainsString('part 2: Beta', $quba->get_response_summary($slot));
+
+        $html = $quba->render_question($slot, new question_display_options(), '4');
+        $this->assertStringContainsString('<div class="questionset-mark">Mark 1.00 out of 3.00</div>', $html);
+        $this->assertStringContainsString('correctorder', $html);
+    }
+
+    public function test_embedded_ordering_is_not_cleared(): void {
+        $question = question_bank::load_question($this->create_set('withordering')->id);
+        $quba = question_engine::make_questions_usage_by_activity('core_question', \context_system::instance());
+        $quba->set_preferred_behaviour('interactive');
+        $slot = $quba->add_question($question);
+        $quba->start_question($slot);
+        $response = $quba->get_correct_response($slot);
+        $fieldname = 'sub2_response_' . $question->subquestions[2]->id;
+        $response[$fieldname] = implode(',', array_reverse(explode(',', $response[$fieldname])));
+        $response['sub1_answer'] = 'toad';
+        $cleared = $question->clear_wrong_from_response($response);
+        $this->assertSame('', $cleared['sub1_answer']);
+        $this->assertSame($response[$fieldname], $cleared[$fieldname]);
+        $this->assertEquals($response['sub3_answer'], $cleared['sub3_answer']);
+    }
+
+    public function test_embedded_ordering_xml_round_trip(): void {
+        global $DB;
+        $question = $this->create_set('withordering');
+        $exporter = new \qformat_xml();
+        $data = question_bank::load_question_data($question->id);
+        $xml = '<?xml version="1.0" encoding="UTF-8"?><quiz>' . $exporter->writequestion($data) . '</quiz>';
+        [$success, $output] = $this->import($xml);
+        $this->assertTrue($success, $output);
+        $newid = $DB->get_field_sql("SELECT MAX(id) FROM {question} WHERE qtype = 'questionset'");
+        $this->assertNotEquals($question->id, $newid);
+        $new = question_bank::load_question_data($newid);
+        $this->assertEquals([3, 5], [$new->length, $new->defaultmark]);
+        $getanswers = fn($data) => array_column($data->options->questions[2]->options->answers, 'answer');
+        $this->assertEquals(['Alpha', 'Beta } ~ B', 'Gamma'], $getanswers($new));
+        $this->assertEquals($getanswers($data), $getanswers($new));
+    }
+
+    public function test_embedded_ordering_editing_and_deleting(): void {
+        global $DB;
+        $before = $DB->count_records('question');
+        $question = $this->create_set('withordering');
+        $new = $this->questiongenerator->update_question(
+            question_bank::load_question_data($question->id),
+            'withordering',
+            ['questiontext' => ['text' => '{1:ORDH:One~Two}', 'format' => FORMAT_HTML]],
+        );
+        $data = question_bank::load_question_data($new->id);
+        $this->assertEquals(1, $data->length);
+        $this->assertEquals('ordering', $data->options->questions[1]->qtype);
+        $this->assertEquals(1, $data->options->questions[1]->options->layouttype);
+
+        question_delete_question($new->id);
+        question_delete_question($question->id);
+        $this->assertEquals($before, $DB->count_records('question'));
+        $this->assertEquals(0, $DB->count_records('qtype_ordering_options'));
+    }
+
+    public function test_form_displays_embedded_questions(): void {
+        global $PAGE;
+        $PAGE->set_url('/question/bank/editquestion/question.php');
+        $question = question_bank::load_question_data($this->create_set('withordering')->id);
+        $question->beingcopied = false;
+        $question->formoptions = (object) [
+            'canedit' => true, 'canmove' => false, 'cansaveasnew' => false, 'repeatelements' => true,
+        ];
+        $contexts = new \core_question\local\bank\question_edit_contexts(
+            \context::instance_by_id($this->category->contextid),
+        );
+        $getform = function () use ($question, $contexts) {
+            $data = fullclone($question);
+            $form = question_bank::get_qtype('questionset')
+                ->create_editing_form('question.php', $data, $this->category, $contexts, true);
+            $form->set_data($data);
+            return $form;
+        };
+
+        // The first time, the codes are put back into the text.
+        $html = $getform()->render();
+        $this->assertStringContainsString('ORDERING:Alpha~Beta', $html);
+        $this->assertStringContainsString('Ordering: {1:ORDERING:First~Second~Third}', $html);
+
+        // After "Decode and verify".
+        $_POST['reload'] = 1;
+        $_POST['questiontext'] = ['text' => '{1:ORD:Un~Deux} {1:SA:=x}', 'format' => FORMAT_HTML, 'itemid' => 0];
+        $form = $getform();
+        $html = $form->render();
+        $this->assertStringContainsString('Deux', $html);
+        $this->assertStringContainsString('{#2}', $html);
+        // One sub-question was removed, so this has to be confirmed.
+        $this->assertSame(1, $form->negativediff);
+        $data = ['name' => 'Set', 'category' => $this->category->id . ',' . $this->category->contextid, 'idnumber' => ''];
+        $errors = $form->validation($data + ['questiontext' => $_POST['questiontext']], []);
+        $this->assertEquals(['confirm'], array_keys($errors));
+        unset($_POST['reload'], $_POST['questiontext']);
+    }
+
+    public function test_embedded_ordering_backup_and_restore(): void {
+        global $DB, $USER;
+        $set = $this->create_set('withordering');
+        $bc = new \backup_controller(
+            \backup::TYPE_1COURSE,
+            $this->course->id,
+            \backup::FORMAT_MOODLE,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_IMPORT,
+            $USER->id,
+        );
+        $backupid = $bc->get_backupid();
+        $bc->execute_plan();
+        $bc->destroy();
+        question_delete_question($set->id);
+
+        $newcourseid = \restore_dbops::create_new_course('Restored', 'restored', $this->course->category);
+        $rc = new \restore_controller(
+            $backupid,
+            $newcourseid,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_IMPORT,
+            $USER->id,
+            \backup::TARGET_NEW_COURSE,
+        );
+        $rc->execute_precheck();
+        $rc->execute_plan();
+        $rc->destroy();
+
+        $restored = question_bank::load_question($DB->get_field('question', 'id', ['qtype' => 'questionset'], MUST_EXIST));
+        $this->assertStringContainsString('part 2: Alpha; Beta', $this->right_answer($restored));
+    }
 }

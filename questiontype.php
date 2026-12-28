@@ -24,6 +24,8 @@
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use qtype_questionset\embeddable_manager;
+
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
@@ -34,6 +36,7 @@ require_once($CFG->dirroot . '/question/type/multianswer/questiontype.php');
  *
  * This is an embedded answers (Cloze) question that takes up one question number for each of its sub-questions.
  * Sub-questions are stored exactly as Cloze stores them, including the use of the question_multianswer table.
+ * As well as the types that Cloze allows, they can be of any type that has an {@see \qtype_questionset\embeddable_base} class.
  */
 class qtype_questionset extends qtype_multianswer {
     /**
@@ -47,6 +50,99 @@ class qtype_questionset extends qtype_multianswer {
         return preg_match_all('/\{#\d+\}/', $text);
     }
 
+    /**
+     * Extract the sub-questions from some question text.
+     *
+     * This does the same as qtype_multianswer_extract_question(), and also understands the codes of the
+     * question types from {@see embeddable_manager}.
+     *
+     * @param array $questiontext with element 'text', and perhaps 'format' and 'itemid'.
+     * @return stdClass question data, like that from qtype_multianswer_extract_question().
+     */
+    public static function extract_question(array $questiontext): stdClass {
+        $codes = embeddable_manager::get_codes();
+        $embedded = [];
+        if ($codes) {
+            // Hide the embedded questions from Cloze. The standard codes are in the pattern, so that they have priority,
+            // and so that nothing inside them is replaced.
+            $marker = 'questionset' . random_string(20) . 'n';
+            $pattern = '/' . ANSWER_REGEX . '|\{(?<mark>[0-9]*):(?<code>' . implode('|', array_keys($codes)) . '):' .
+                '(?<body>.*?)(?<!\\\\)\}/s';
+            $text = preg_replace_callback($pattern, function (array $matches) use ($codes, $marker, &$embedded): string {
+                if (!isset($matches['code'])) {
+                    return $matches[0];
+                }
+                $qtype = $codes[$matches['code']];
+                $subquestion = embeddable_manager::get($qtype)->parse($matches['code'], $matches['body']);
+                $subquestion->qtype = $qtype;
+                $subquestion->defaultmark = $matches['mark'] === '' ? '1' : $matches['mark'];
+                $subquestion->questiontext = ['text' => $matches[0], 'format' => FORMAT_HTML, 'itemid' => ''];
+                $subquestion->generalfeedback = ['text' => '', 'format' => FORMAT_HTML, 'itemid' => ''];
+                $embedded[] = $subquestion;
+                return '{' . $marker . (count($embedded) - 1) . '}';
+            }, $questiontext['text'], -1, $count, PREG_UNMATCHED_AS_NULL);
+            $questiontext['text'] = $text ?? $questiontext['text'];
+        }
+
+        $question = qtype_multianswer_extract_question($questiontext);
+        $question->qtype = 'questionset';
+        if (!$embedded) {
+            return $question;
+        }
+
+        // Number all the sub-questions again, in the order that they appear in the text.
+        $standard = $question->options->questions;
+        $question->options->questions = [];
+        $question->questiontext['text'] = preg_replace_callback(
+            '/\{(#|' . $marker . ')(\d+)\}/',
+            function (array $matches) use ($question, &$standard, $embedded): string {
+                if ($matches[1] !== '#') {
+                    $subquestion = $embedded[$matches[2]];
+                    $question->defaultmark += $subquestion->defaultmark;
+                } else if (isset($standard[$matches[2]])) {
+                    $subquestion = $standard[$matches[2]];
+                    unset($standard[$matches[2]]);
+                } else {
+                    return $matches[0];
+                }
+                $index = count($question->options->questions) + 1;
+                $question->options->questions[$index] = $subquestion;
+                return '{#' . $index . '}';
+            },
+            $question->questiontext['text'],
+        );
+        return $question;
+    }
+
+    /**
+     * Check the sub-questions of a question set.
+     *
+     * @param stdClass $question the question data from {@see extract_question()}.
+     * @return string[] error messages. The array keys are names of fields on the editing form.
+     */
+    public static function validate_question(stdClass $question): array {
+        if (empty($question->options->questions)) {
+            return ['questiontext' => get_string('questionsmissing', 'qtype_multianswer')];
+        }
+        $errors = [];
+        foreach ($question->options->questions as $index => $subquestion) {
+            $embeddable = embeddable_manager::get($subquestion->qtype);
+            if ($embeddable) {
+                $messages = $embeddable->validate($subquestion);
+                if ($messages) {
+                    $errors["sub_{$index}_answer[0]"] = implode(' ', $messages);
+                }
+                continue;
+            }
+            // Cloze can only check its own types, so give it one sub-question at a time.
+            $single = (object) ['options' => (object) ['questions' => [1 => $subquestion]]];
+            foreach (qtype_multianswer_validate_question($single) as $field => $message) {
+                $errors[preg_replace('/^sub_1_/', "sub_{$index}_", $field)] = $message;
+            }
+        }
+        return $errors;
+    }
+
     #[\Override]
     public function actual_number_of_questions($question) {
         return max(1, self::count_subquestions($question->questiontext ?? ''));
@@ -54,9 +150,8 @@ class qtype_questionset extends qtype_multianswer {
 
     #[\Override]
     public function save_question($authorizedquestion, $form) {
-        // Same as in the parent class, except for the qtype. The parent class always sets that to multianswer.
-        $question = qtype_multianswer_extract_question($form->questiontext);
-        $question->qtype = $this->name();
+        // Same as in the parent class, except for how the sub-questions are extracted.
+        $question = self::extract_question($form->questiontext);
         if (isset($authorizedquestion->id)) {
             $question->id = $authorizedquestion->id;
         }
@@ -85,6 +180,7 @@ class qtype_questionset extends qtype_multianswer {
      * @return stdClass|false the question data, or false if this is not a valid question set.
      */
     public function import_from_xml($data, $question, qformat_xml $format, $extra = null) {
+        global $OUTPUT;
         if (($data['@']['type'] ?? '') !== $this->name()) {
             return false;
         }
@@ -95,13 +191,23 @@ class qtype_questionset extends qtype_multianswer {
             $replacements['{#' . $index . '}'] = $format->getpath($subquestion, ['#', 'text', 0, '#'], '', true);
         }
         $text = $format->getpath($data, ['#', 'questiontext', 0, '#', 'text', 0, '#'], '', true);
-        $data['#']['questiontext'][0]['#']['text'][0]['#'] = strtr($text, $replacements);
-
-        $imported = $format->import_multianswer($data);
-        if (!$imported) {
+        $extracted = self::extract_question(['text' => strtr($text, $replacements), 'format' => FORMAT_HTML]);
+        $errors = self::validate_question($extracted);
+        if ($errors) {
+            echo $OUTPUT->notification(get_string('invalidmultianswerquestion', 'qtype_multianswer', implode(' ', $errors)));
             return false;
         }
+
+        $data['#']['questiontext'][0]['#']['text'][0]['#'] = $extracted->questiontext['text'];
+        if (!isset($data['#']['name'])) {
+            $name = $format->create_default_question_name($extracted->questiontext['text'], get_string('questionname', 'question'));
+            $data['#']['name'][0]['#']['text'][0]['#'] = $name;
+        }
+        $imported = $format->import_headers($data);
+        $format->import_hints($imported, $data, true, false, $format->get_format($imported->questiontextformat));
         $imported->qtype = $this->name();
+        $imported->options = $extracted->options;
+        $imported->defaultmark = $extracted->defaultmark;
         // Imported questions do not go through save_question(), so the length must be set here.
         $imported->length = $this->actual_number_of_questions($imported);
         return $imported;
@@ -127,5 +233,32 @@ class qtype_questionset extends qtype_multianswer {
             $output .= "    </subquestion>\n";
         }
         return $output;
+    }
+
+    /**
+     * Get the names of the response variables that can have files.
+     *
+     * The question engine uses these to back up, export and delete the files.
+     *
+     * @return string[] for example sub1_recording, sub2_recording.
+     */
+    #[\Override]
+    public function response_file_areas() {
+        global $DB;
+        $names = [];
+        foreach (array_keys(embeddable_manager::get_all()) as $qtype) {
+            $names = array_merge($names, question_bank::get_qtype($qtype)->response_file_areas());
+        }
+        if (!$names) {
+            return [];
+        }
+        $areas = [];
+        $max = (int) $DB->get_field('question', 'MAX(length)', ['qtype' => $this->name()]);
+        for ($index = 1; $index <= $max; $index++) {
+            foreach (array_unique($names) as $name) {
+                $areas[] = "sub{$index}_{$name}";
+            }
+        }
+        return $areas;
     }
 }

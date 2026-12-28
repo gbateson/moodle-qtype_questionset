@@ -24,6 +24,8 @@
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use qtype_questionset\embeddable_manager;
+
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
@@ -76,6 +78,10 @@ class qtype_questionset_renderer extends qtype_multianswer_renderer {
                 'question',
                 s($qa->get_question()->get_subquestion_number((int) $position, $number)),
             );
+        }
+        $embeddable = embeddable_manager::get($subq->qtype->name());
+        if ($embeddable) {
+            return $embeddable->render($qa, $options, (int) $index, $subq);
         }
         return parent::subquestion($qa, $options, $index, $subq);
     }

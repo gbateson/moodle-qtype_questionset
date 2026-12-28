@@ -43,3 +43,15 @@
     min-width: 30px;
     padding: 0 0.4em;
 }
+
+/* An embedded question has the class "que", so that the styles of its question type apply, but it is not a whole question. */
+.que.questionset .questionset-embedded {
+    display: block;
+    margin: 0.5em 0;
+}
+
+.que.questionset .questionset-embedded::after {
+    content: "";
+    display: block;
+    clear: both;
+}

@@ -24,6 +24,9 @@
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use qtype_questionset\embeddable_manager;
+use qtype_questionset\subquestion_attempt;
+
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
@@ -92,6 +95,105 @@ class qtype_questionset_question extends qtype_multianswer_question {
 
     #[\Override]
     public function get_question_summary() {
-        return $this->replace_number_codes(parent::get_question_summary());
+        // The parent class does not know about the embeddable question types, so replace their placeholders first.
+        $originaltext = $this->questiontext;
+        try {
+            foreach ($this->subquestions as $i => $subq) {
+                $embeddable = embeddable_manager::get($subq->qtype->name());
+                if ($embeddable) {
+                    $summary = s($embeddable->get_summary($subq));
+                    $this->questiontext = str_replace('{#' . $i . '}', $summary, $this->questiontext);
+                }
+            }
+            return $this->replace_number_codes(parent::get_question_summary());
+        } finally {
+            $this->questiontext = $originaltext;
+        }
+    }
+
+    #[\Override]
+    public function clear_wrong_from_response(array $response) {
+        $cleared = parent::clear_wrong_from_response($response);
+        foreach ($this->subquestions as $i => $subq) {
+            $embeddable = embeddable_manager::get($subq->qtype->name());
+            if (!$embeddable) {
+                continue;
+            }
+            $substep = $this->get_substep(null, $i);
+            $subresponse = $substep->filter_array($response);
+            if ($subq->grade_response($subresponse)[1] != question_state::$gradedright) {
+                foreach ($embeddable->clear_wrong($subq, $subresponse) as $name => $value) {
+                    $cleared[$substep->add_prefix($name)] = $value;
+                }
+            }
+        }
+        return $cleared;
+    }
+
+    #[\Override]
+    public function make_behaviour(question_attempt $qa, $preferredbehaviour) {
+        if (!in_array($preferredbehaviour, ['deferredfeedback', 'immediatefeedback'])) {
+            foreach ($this->subquestions as $subq) {
+                $embeddable = embeddable_manager::get($subq->qtype->name());
+                if ($embeddable && !$embeddable->allows_multiple_tries()) {
+                    $preferredbehaviour = 'deferredfeedback';
+                    break;
+                }
+            }
+        }
+        return parent::make_behaviour($qa, $preferredbehaviour);
+    }
+
+    #[\Override]
+    public function get_correct_response() {
+        // Same as in the parent class, but there is no correct response to some questions, such as recordings.
+        $right = [];
+        foreach ($this->subquestions as $i => $subq) {
+            $substep = $this->get_substep(null, $i);
+            foreach ($subq->get_correct_response() ?? [] as $name => $value) {
+                $right[$substep->add_prefix($name)] = $value;
+            }
+        }
+        return $right;
+    }
+
+    #[\Override]
+    public function grade_response(array $response) {
+        foreach ($this->subquestions as $i => $subq) {
+            if (!embeddable_manager::get($subq->qtype->name())) {
+                continue;
+            }
+            $subresponse = $this->get_substep(null, $i)->filter_array($response);
+            if ($subq->is_gradable_response($subresponse) && $subq->grade_response($subresponse)[0] === null) {
+                // A teacher has to mark this part, so there cannot be a mark for the set yet.
+                return [null, question_state::$needsgrading];
+            }
+        }
+        return parent::grade_response($response);
+    }
+
+    #[\Override]
+    public function check_file_access($qa, $options, $component, $filearea, $args, $forcedownload) {
+        if ($component === 'question' && preg_match('/^response_sub(\d+)_(.+)$/', $filearea, $matches)) {
+            // A file in the response to a sub-question.
+            $index = (int) $matches[1];
+            $filearea = 'response_' . $matches[2];
+        } else if ($component !== 'question') {
+            // A file that belongs to the question type of a sub-question. The first argument is the question id.
+            foreach ($this->subquestions as $i => $subq) {
+                if ($subq->id == reset($args) && $subq->qtype->plugin_name() === $component) {
+                    $index = $i;
+                }
+            }
+        }
+        if (isset($index)) {
+            $subq = $this->subquestions[$index] ?? null;
+            if (!$subq || !embeddable_manager::get($subq->qtype->name())) {
+                return false;
+            }
+            $subqa = new subquestion_attempt($qa, $index, $subq);
+            return $subq->check_file_access($subqa, $options, $component, $filearea, $args, $forcedownload);
+        }
+        return parent::check_file_access($qa, $options, $component, $filearea, $args, $forcedownload);
     }
 }

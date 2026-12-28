@@ -30,7 +30,7 @@
 class qtype_questionset_test_helper extends question_test_helper {
     #[\Override]
     public function get_test_questions() {
-        return ['three', 'withrange'];
+        return ['three', 'withrange', 'withordering'];
     }
 
     /**
@@ -67,6 +67,19 @@ class qtype_questionset_test_helper extends question_test_helper {
         $form->name = 'Set with range';
         $form->questiontext['text'] = '<p>Questions [[range]] refer to this.</p>' .
             '<p>[[Q1]] {1:SA:=frog}</p><p>[[Q2]] {1:MC:=Yes~No} [[Q9]]</p>';
+        return $form;
+    }
+
+    /**
+     * Form data for a set that has an ordering question between two standard sub-questions.
+     *
+     * @return stdClass
+     */
+    public function get_questionset_question_form_data_withordering(): stdClass {
+        $form = $this->get_questionset_question_form_data_three();
+        $form->name = 'Set with ordering';
+        $form->questiontext['text'] = '<p>[[Q1]] {1:SA:=frog}</p><p>[[Q2]] {3:ORDERING:Alpha~Beta \\} \\~ B~Gamma}</p>' .
+            '<p>[[Q3]] {1:MCV:=Yes~No}</p>';
         return $form;
     }
 }

@@ -23,6 +23,55 @@ Example:
     [[Q1]]. What is the notice about?
     {1:MCVS:=A sale~A meeting~A delivery~A repair}
 
+## Other question types
+
+As well as the standard Cloze codes, a question set can contain any question type that has an "embeddable" class. This plugin includes one for the core Ordering question type:
+
+- `{1:ORDERING:First~Second~Third}` (or `ORD`) shows the items in a vertical list. Type them in the correct order. Moodle shuffles them.
+- `{1:ORDERING_H:The~cat~sat}` (or `ORDH`) shows them in a horizontal list.
+
+There is a part mark for each item in the correct position. Put a backslash before any `}` or `~` that is part of an item.
+
+The SpeakUp question type (qtype_speakup) has an embeddable class of its own, so students can record a spoken response in a question set, which can be graded by AI. See its Readme.
+
+### Make your question type embeddable
+
+Add one class to your plugin, in `classes/questionset/embeddable.php`:
+
+    namespace qtype_example\questionset;
+
+    class embeddable extends \qtype_questionset\embeddable_base {
+        public function get_codes(): array {
+            return ['EXAMPLE', 'EX'];
+        }
+
+        public function get_example(): string {
+            return '{1:EXAMPLE:First~Second}';
+        }
+
+        public function parse(string $code, string $body): \stdClass {
+            // Return the same data as your question editing form.
+            return (object) ['answer' => $this->split_items($body)];
+        }
+    }
+
+Your plugin does not need to depend on this one, because the class is only loaded by this plugin. The other methods of `embeddable_base` have defaults that you can override: `validate()`, `get_preview()`, `get_summary()`, `allows_multiple_tries()`, `clear_wrong()`, `render()`, and the methods for grading in the background (see below). See `classes/embeddable/ordering.php` for a complete example.
+
+- The question definition class must implement `question_automatically_gradable`.
+- By default, the ordinary renderer of your question type is used. It must get field names from `$qa->get_qt_field_name()`, and responses from `$qa->get_last_qt_var()` or `$qa->get_last_qt_data()`.
+- Responses can contain files. If so, `response_file_areas()` in your question type class must list them, or else they are not backed up or deleted.
+- If `grade_response()` returns `null` instead of a mark, a teacher has to mark the whole set, unless your question type grades in the background.
+- JavaScript can find the sub-question with `$qa->get_outer_question_div_unique_id()`.
+
+If your question type grades responses in the background, for example with AI:
+
+1. Override `is_graded_later()` to return `true` for these questions. Their `grade_response()` must return `null` as the fraction.
+2. Override `response_submitted()` to queue a background task. It is called when a student submits a quiz, but not for previews. Save `$subqa->get_usage_id()`, `$subqa->get_slot()` and `$subqa->get_subquestion_index()` in the task, and get the response back with `\qtype_questionset\subquestion_attempt::create()`.
+3. In the task, save the grade in a table of your own, with one row for each question attempt and sub-question. Then call `\qtype_questionset\later_grades::post($usageid, $slot)`.
+4. Override `get_later_fraction()` to return the grade that you saved, from 0 to 1, or `null` if there is none.
+
+The set needs grading until the grades of all its parts are known. Then it gets its mark automatically. If a part cannot be graded, a teacher marks the whole set. If a teacher marks the set first, that mark is kept.
+
 ## Moodle XML
 
 Use `<question type="questionset">` with the Cloze codes in the question text. To convert a Cloze question, export it, change `type="cloze"` to `type="questionset"`, and import the file. Exports put each sub-question in its own `<subquestion index="1">` element, and these can be imported too.

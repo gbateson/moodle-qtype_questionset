@@ -27,7 +27,11 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['customnumber'] = '{$a->number} ({$a->index})';
+$string['duplicateitems'] = 'Two items have the same text. Each item must be different.';
+$string['embeddedtypes'] = 'Other question types';
+$string['embeddedtypes_desc'] = 'As well as the standard Cloze codes, you can use these question types:';
 $string['invalidnumbercode'] = 'The code {$a->code} does not match a sub-question. This question set has {$a->count} sub-question(s).';
+$string['notenoughanswers'] = 'This type of question needs at least {$a} items.';
 $string['numbercodes'] = 'Number codes';
 $string['numbercodes_desc'] = 'Use [[Q1]], [[Q2]] and so on in the question text to show the number of each sub-question. Use [[range]] to show the range of numbers, for example in "Questions [[range]] refer to the following notice." If you do not use [[range]], a heading like "Questions 4–6" is added for you.';
 $string['numberrange'] = '{$a->first}–{$a->last}';
