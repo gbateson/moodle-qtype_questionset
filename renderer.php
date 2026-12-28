@@ -25,6 +25,7 @@
  */
 
 use qtype_questionset\embeddable_manager;
+use qtype_questionset\later_grades;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -84,6 +85,40 @@ class qtype_questionset_renderer extends qtype_multianswer_renderer {
             return $embeddable->render($qa, $options, (int) $index, $subq);
         }
         return parent::subquestion($qa, $options, $index, $subq);
+    }
+
+    /**
+     * Display the results in the comment, but only if they are not already shown beside each part.
+     *
+     * Core calls this just before it displays the comment, with the same display options, which it has cloned for this
+     * question. So hiding the comment here only affects this question.
+     *
+     * @param question_attempt $qa the attempt at the question set.
+     * @param question_display_options $options the display options.
+     * @return string HTML.
+     */
+    #[\Override]
+    public function manual_comment(question_attempt $qa, question_display_options $options) {
+        $output = parent::manual_comment($qa, $options);
+        $results = later_grades::get_results_from_comment($qa);
+        if ($results === null || $options->manualcomment != question_display_options::VISIBLE) {
+            return $output;
+        }
+        $options->manualcomment = question_display_options::HIDDEN;
+        if (!later_grades::has_all_results($qa)) {
+            if ($options->marks < question_display_options::MARK_AND_MAX) {
+                $results = preg_replace('~<div class="questionset-mark">[^<]*</div>~', '', $results);
+            }
+            $output .= html_writer::div($results, later_grades::COMMENT_CLASS);
+        }
+        if ($options->manualcommentlink) {
+            // Core shows this link after the comment, so it is hidden too.
+            $url = new moodle_url($options->manualcommentlink, ['slot' => $qa->get_slot()]);
+            $popup = new popup_action('click', $url, 'commentquestion', ['width' => 600, 'height' => 800]);
+            $link = $this->output->action_link($url, get_string('commentormark', 'question'), $popup);
+            $output .= html_writer::div($link, 'commentlink');
+        }
+        return $output;
     }
 
     /**

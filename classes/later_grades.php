@@ -16,6 +16,7 @@
 
 namespace qtype_questionset;
 
+use html_writer;
 use question_attempt_step_subquestion_adapter;
 use question_engine;
 use question_state;
@@ -35,6 +36,9 @@ use question_state;
 class later_grades {
     /** @var int the number of seconds to wait for another process that is marking the same set. */
     const LOCK_TIMEOUT = 120;
+
+    /** @var string the class of the element around the results in a comment. */
+    const COMMENT_CLASS = 'questionset-results';
 
     /**
      * Mark a question set, if the grades of all its parts are known.
@@ -67,7 +71,7 @@ class later_grades {
             if ($fraction === null) {
                 return false;
             }
-            $qa->manual_grade('', $fraction * $qa->get_max_mark(), FORMAT_HTML);
+            $qa->manual_grade(self::create_comment($qa), $fraction * $qa->get_max_mark(), FORMAT_HTML);
             question_engine::save_questions_usage_by_activity($quba);
         } finally {
             $lock->release();
@@ -103,6 +107,85 @@ class later_grades {
             $max += $subq->defaultmark;
         }
         return $max > 0 ? $sum / $max : null;
+    }
+
+    /**
+     * Get the comment to save with the mark of a question set: the marks and feedback of the parts graded in the background.
+     *
+     * The question types keep these results in tables of their own, which cannot be in Moodle's backups, but comments can.
+     *
+     * @param \question_attempt $qa the attempt at the question set.
+     * @return string HTML, or an empty string if there are no such parts.
+     */
+    protected static function create_comment(\question_attempt $qa): string {
+        $output = '';
+        foreach (self::get_later_parts($qa) as $index => $subqa) {
+            $embeddable = embeddable_manager::get($subqa->get_question()->qtype->name());
+            $max = $subqa->get_question()->defaultmark;
+            $output .= html_writer::tag('p', html_writer::tag('strong', get_string('partx', 'qtype_questionset', $index)));
+            $output .= html_writer::div(get_string('markoutofmax', 'question', [
+                'mark' => format_float($embeddable->get_fraction($subqa) * $max, 2),
+                'max' => format_float($max, 2),
+            ]), 'questionset-mark');
+            $output .= html_writer::nonempty_tag('div', $embeddable->get_later_feedback($subqa));
+        }
+        if ($output === '') {
+            return '';
+        }
+        // The hash shows whether a teacher has changed the comment.
+        return html_writer::div($output, self::COMMENT_CLASS, ['data-hash' => sha1($output)]);
+    }
+
+    /**
+     * Get the results from the comment on a question set, if it is one that was made by {@see post()}.
+     *
+     * @param \question_attempt $qa the attempt at the question set.
+     * @return string|null HTML, or null if there is no comment, or if a teacher wrote or changed it.
+     */
+    public static function get_results_from_comment(\question_attempt $qa): ?string {
+        [$comment] = $qa->get_manual_comment();
+        $pattern = '~^<div class="' . self::COMMENT_CLASS . '" data-hash="(\w+)">(.*)</div>$~s';
+        if (!preg_match($pattern, (string) $comment, $matches) || sha1($matches[2]) !== $matches[1]) {
+            return null;
+        }
+        return $matches[2];
+    }
+
+    /**
+     * Do the question types still have the results of all the parts that were graded in the background?
+     *
+     * They do not after an attempt has been restored from a backup.
+     *
+     * @param \question_attempt $qa the attempt at the question set.
+     * @return bool
+     */
+    public static function has_all_results(\question_attempt $qa): bool {
+        foreach (self::get_later_parts($qa) as $subqa) {
+            if (embeddable_manager::get($subqa->get_question()->qtype->name())->get_fraction($subqa) === null) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Get the parts of a question set that have a response that is graded in the background.
+     *
+     * @param \question_attempt $qa the attempt at the question set.
+     * @return subquestion_attempt[] the array keys are the keys of the sub-questions.
+     */
+    protected static function get_later_parts(\question_attempt $qa): array {
+        $parts = [];
+        foreach ($qa->get_question()->subquestions as $index => $subq) {
+            $embeddable = embeddable_manager::get($subq->qtype->name());
+            if ($embeddable && $embeddable->is_graded_later($subq)) {
+                $subqa = new subquestion_attempt($qa, $index, $subq);
+                if ($subq->is_gradable_response($subqa->get_last_qt_data())) {
+                    $parts[$index] = $subqa;
+                }
+            }
+        }
+        return $parts;
     }
 
     /**

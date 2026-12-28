@@ -35,6 +35,7 @@ $string['notenoughanswers'] = 'This type of question needs at least {$a} items.'
 $string['numbercodes'] = 'Number codes';
 $string['numbercodes_desc'] = 'Use [[Q1]], [[Q2]] and so on in the question text to show the number of each sub-question. Use [[range]] to show the range of numbers, for example in "Questions [[range]] refer to the following notice." If you do not use [[range]], a heading like "Questions 4–6" is added for you.';
 $string['numberrange'] = '{$a->first}–{$a->last}';
+$string['partx'] = 'Part {$a}';
 $string['pluginname'] = 'Question set';
 $string['pluginname_help'] = 'A question set is a stimulus, such as an image, a recording or a passage, followed by several questions about it. It is written with the same codes as an Embedded answers (Cloze) question, but takes up one question number for each sub-question.';
 $string['pluginnameadding'] = 'Adding a question set';

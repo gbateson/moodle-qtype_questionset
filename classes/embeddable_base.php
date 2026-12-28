@@ -159,6 +159,19 @@ abstract class embeddable_base {
     }
 
     /**
+     * Get the feedback that a background task has saved, to keep in the comment on the question set.
+     *
+     * Students only see it there if the results of this part are missing, because the attempt was restored from a backup.
+     * It must be safe to display, and must not contain anything that students are not allowed to see.
+     *
+     * @param subquestion_attempt $subqa the attempt at this sub-question.
+     * @return string HTML, or an empty string if there is no feedback.
+     */
+    public function get_later_feedback(subquestion_attempt $subqa): string {
+        return '';
+    }
+
+    /**
      * Do something when a student has submitted a quiz attempt with a response to this sub-question.
      *
      * This is not called for previews.

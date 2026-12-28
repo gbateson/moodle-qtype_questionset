@@ -70,6 +70,8 @@ If your question type grades responses in the background, for example with AI:
 3. In the task, save the grade in a table of your own, with one row for each question attempt and sub-question. Then call `\qtype_questionset\later_grades::post($usageid, $slot)`.
 4. Override `get_later_fraction()` to return the grade that you saved, from 0 to 1, or `null` if there is none.
 
+5. Override `get_later_feedback()` if there is feedback. Return safe HTML, without anything that students are not allowed to see.
+
 The set needs grading until the grades of all its parts are known. Then it gets its mark automatically. If a part cannot be graded, a teacher marks the whole set. If a teacher marks the set first, that mark is kept.
 
 ## Moodle XML
@@ -83,6 +85,10 @@ This is optional. It needs two other plugins: the [AI bridge](https://github.com
 This plugin adds a prompt, "TOEIC R&L (Part 3): Conversations as question sets", and an output format to the AI bridge's library. The question bank tool of the Vocabulary activity can use them to write conversations with three questions each, and make the audio with a different voice for each speaker. If "Question set" is not in the tool's list of question types, an administrator can add it in the settings of the Vocabulary activity.
 
 AI makes mistakes, so check the questions and listen to the audio before students use them. To change the prompt or the format, copy them in the AI bridge's library, and edit the copy.
+
+## Backup and restore
+
+Course backups contain question sets with all their parts, and students' answers, files and marks. The marks and feedback of parts that were graded in the background, such as by AI, are saved in the comment on the set. The comment is only shown if they are missing beside the parts, as they are after a restore, or if a teacher has changed the comment.
 
 ## Known limits
 
