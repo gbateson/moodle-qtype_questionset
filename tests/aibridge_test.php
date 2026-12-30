@@ -80,7 +80,12 @@ final class aibridge_test extends \advanced_testcase {
 
         // The bridge can read the conversation, and tell the speakers apart.
         $audio = \tool_aibridge\library\parser::find_media($text);
-        $this->assertCount(1, $audio);
+        $this->assertCount(4, $audio);
         $this->assertTrue(\tool_aibridge\dialogue::is_dialogue($audio[0]['text']));
+
+        // Each question is also read aloud, by one voice, and in the same words.
+        preg_match_all('/<b>\[\[Q\d\]\]\.<\/b> (.*?)<\/p>/', $text, $matches);
+        $this->assertSame($matches[1], array_column(array_slice($audio, 1), 'text'));
+        $this->assertFalse(\tool_aibridge\dialogue::is_dialogue($audio[1]['text']));
     }
 }

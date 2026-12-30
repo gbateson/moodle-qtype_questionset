@@ -43,23 +43,27 @@ $templates = [
         'qformat' => 'multianswer',
         'body' => <<<'EOD'
 ### question-set-name
-<div><p><b>Questions [[range]] refer to the following conversation.</b></p>
-<p>[[AUDIO class="nomediaplugin" conversation-audio]]</p>
-<p><b>[[Q1]].</b> question-text-1</p>
-<p>{1:MCVS:=correct-answer-1 #feedback-for-correct-answer-1
+<div style="max-width: 640px;"><div class="border rounded my-2 p-2" style="background-color: #f8fff8;"><p><b>Questions [[range]] refer to the following conversation.</b></p>
+<p class="my-0">[[AUDIO class="nomediaplugin" conversation-audio]]</p>
+<p class="my-0"><small>playback-hint</small></p></div>
+<div class="border rounded mt-4 p-2" style="background-color: #f8fff8;"><p class="my-0"><b>[[Q1]].</b> question-text-1</p>
+<p class="my-0">[[AUDIO class="nomediaplugin" question-text-1]]</p>
+<div>{1:MCVS:=correct-answer-1 #feedback-for-correct-answer-1
 ~wrong-answer-1.1 #feedback-for-wrong-answer-1.1
 ~wrong-answer-1.2 #feedback-for-wrong-answer-1.2
-~wrong-answer-1.3 #feedback-for-wrong-answer-1.3}</p>
-<p><b>[[Q2]].</b> question-text-2</p>
-<p>{1:MCVS:=correct-answer-2 #feedback-for-correct-answer-2
+~wrong-answer-1.3 #feedback-for-wrong-answer-1.3}</div></div>
+<div class="border rounded mt-4 p-2" style="background-color: #f8fff8;"><p class="my-0"><b>[[Q2]].</b> question-text-2</p>
+<p class="my-0">[[AUDIO class="nomediaplugin" question-text-2]]</p>
+<div>{1:MCVS:=correct-answer-2 #feedback-for-correct-answer-2
 ~wrong-answer-2.1 #feedback-for-wrong-answer-2.1
 ~wrong-answer-2.2 #feedback-for-wrong-answer-2.2
-~wrong-answer-2.3 #feedback-for-wrong-answer-2.3}</p>
-<p><b>[[Q3]].</b> question-text-3</p>
-<p>{1:MCVS:=correct-answer-3 #feedback-for-correct-answer-3
+~wrong-answer-2.3 #feedback-for-wrong-answer-2.3}</div></div>
+<div class="border rounded mt-4 p-2" style="background-color: #f8fff8;"><p class="my-0"><b>[[Q3]].</b> question-text-3</p>
+<p class="my-0">[[AUDIO class="nomediaplugin" question-text-3]]</p>
+<div>{1:MCVS:=correct-answer-3 #feedback-for-correct-answer-3
 ~wrong-answer-3.1 #feedback-for-wrong-answer-3.1
 ~wrong-answer-3.2 #feedback-for-wrong-answer-3.2
-~wrong-answer-3.3 #feedback-for-wrong-answer-3.3}</p></div>
+~wrong-answer-3.3 #feedback-for-wrong-answer-3.3}</div></div></div>
 EOD
 ,
         'instructions' => <<<'EOD'
@@ -67,9 +71,13 @@ Each question set starts with a line that contains three sharp signs and the "qu
 
 Copy the codes [[range]], [[Q1]], [[Q2]] and [[Q3]] exactly as they are. Moodle replaces them with the question numbers. Do not write any question numbers yourself.
 
+Copy the HTML tags, with their classes and styles, exactly as they are.
+
 The "conversation-audio" item is turned into speech. It is made up of a header and a series of utterances. The header has one line for each speaker, with a letter, and the gender and role of the speaker, e.g. A=woman (office manager). The utterances follow, each on its own line, starting with the letter of the speaker, e.g. A: Good morning. Write only the words that are spoken, without sound effects or stage directions.
 
-The items called "question-text-1", "question-text-2" and "question-text-3" are each a question about the conversation. They are in the same order as the information in the conversation.
+The items called "question-text-1", "question-text-2" and "question-text-3" are each a question about the conversation. They are in the same order as the information in the conversation. Write each one twice, with exactly the same words: once as text, and once in its AUDIO item, which is turned into speech.
+
+The "playback-hint" item says "Press the playback button to hear the audio.", in the same languages as the feedback.
 
 The items whose names begin with "correct-answer" or "wrong-answer" are the answer choices. The four choices for each question have a similar length and the same grammatical form. Only the first one, after the equals sign, is correct.
 
@@ -81,8 +89,8 @@ EOD
 ,
         'examples' => <<<'EOD'
 ### Late delivery for a client meeting
-<div><p><b>Questions [[range]] refer to the following conversation.</b></p>
-<p>[[AUDIO class="nomediaplugin"
+<div style="max-width: 640px;"><div class="border rounded my-2 p-2" style="background-color: #f8fff8;"><p><b>Questions [[range]] refer to the following conversation.</b></p>
+<p class="my-0">[[AUDIO class="nomediaplugin"
 A=woman (office assistant)
 B=man (sales manager)
 A: Hi, David. I just heard from the caterer about the meeting with our clients on Friday. They can't deliver the food until one o'clock.
@@ -92,21 +100,25 @@ B: Good idea. There will be fourteen of us, so make sure the room is big enough.
 A: Of course. And could you let the clients know about the change?
 B: Sure. I'll send everyone an e-mail as soon as you confirm the reservation.
 ]]</p>
-<p><b>[[Q1]].</b> What problem does the woman mention?</p>
-<p>{1:MCVS:=A delivery will arrive late. #<span lang="en" class="multilang">Correct! The caterer can't deliver the food until one o'clock.</span><span lang="ja" class="multilang">正解です！仕出し業者は1時まで料理を届けられません。</span>
+<p class="my-0"><small><span lang="en" class="multilang">Press the playback button to hear the audio.</span><span lang="ja" class="multilang">再生ボタンを押すと音声が流れます。</span></small></p></div>
+<div class="border rounded mt-4 p-2" style="background-color: #f8fff8;"><p class="my-0"><b>[[Q1]].</b> What problem does the woman mention?</p>
+<p class="my-0">[[AUDIO class="nomediaplugin" What problem does the woman mention?]]</p>
+<div>{1:MCVS:=A delivery will arrive late. #<span lang="en" class="multilang">Correct! The caterer can't deliver the food until one o'clock.</span><span lang="ja" class="multilang">正解です！仕出し業者は1時まで料理を届けられません。</span>
 ~A room is too small. #<span lang="en" class="multilang">Not quite. The man mentions the size of a room, but it is not the problem. Listen to what the caterer said.</span><span lang="ja" class="multilang">残念、不正解です。男性は部屋の広さに触れていますが、それは問題ではありません。仕出し業者が言ったことを聞いてください。</span>
 ~A meeting was canceled. #<span lang="en" class="multilang">Not quite. The meeting will still take place. Listen to what the caterer said.</span><span lang="ja" class="multilang">残念、不正解です。会議は予定どおり行われます。仕出し業者が言ったことを聞いてください。</span>
-~A menu is incorrect. #<span lang="en" class="multilang">Not quite. Nobody mentions a menu. Listen for a time.</span><span lang="ja" class="multilang">残念、不正解です。メニューの話は出てきません。時刻に注意して聞いてください。</span>}</p>
-<p><b>[[Q2]].</b> What does the woman offer to do?</p>
-<p>{1:MCVS:=Contact a restaurant #<span lang="en" class="multilang">Correct! She could call the Italian restaurant across the street.</span><span lang="ja" class="multilang">正解です！女性は向かいのイタリア料理店に電話できると言っています。</span>
+~A menu is incorrect. #<span lang="en" class="multilang">Not quite. Nobody mentions a menu. Listen for a time.</span><span lang="ja" class="multilang">残念、不正解です。メニューの話は出てきません。時刻に注意して聞いてください。</span>}</div></div>
+<div class="border rounded mt-4 p-2" style="background-color: #f8fff8;"><p class="my-0"><b>[[Q2]].</b> What does the woman offer to do?</p>
+<p class="my-0">[[AUDIO class="nomediaplugin" What does the woman offer to do?]]</p>
+<div>{1:MCVS:=Contact a restaurant #<span lang="en" class="multilang">Correct! She could call the Italian restaurant across the street.</span><span lang="ja" class="multilang">正解です！女性は向かいのイタリア料理店に電話できると言っています。</span>
 ~Postpone a meeting #<span lang="en" class="multilang">Not quite. Nobody suggests a new time for the meeting. Listen for "I could".</span><span lang="ja" class="multilang">残念、不正解です。会議の時間を変える話は出てきません。「I could」に注意して聞いてください。</span>
 ~Pick up some food #<span lang="en" class="multilang">Not quite. She suggests eating somewhere else. Listen for "I could".</span><span lang="ja" class="multilang">残念、不正解です。女性は別の場所で食べることを提案しています。「I could」に注意して聞いてください。</span>
-~Speak to the clients #<span lang="en" class="multilang">Not quite. She asks the man to do this. Listen for "I could".</span><span lang="ja" class="multilang">残念、不正解です。それは女性が男性に頼んでいることです。「I could」に注意して聞いてください。</span>}</p>
-<p><b>[[Q3]].</b> What will the man do after the reservation is confirmed?</p>
-<p>{1:MCVS:=Send an e-mail #<span lang="en" class="multilang">Correct! He will send everyone an e-mail.</span><span lang="ja" class="multilang">正解です！男性は全員にメールを送ります。</span>
+~Speak to the clients #<span lang="en" class="multilang">Not quite. She asks the man to do this. Listen for "I could".</span><span lang="ja" class="multilang">残念、不正解です。それは女性が男性に頼んでいることです。「I could」に注意して聞いてください。</span>}</div></div>
+<div class="border rounded mt-4 p-2" style="background-color: #f8fff8;"><p class="my-0"><b>[[Q3]].</b> What will the man do after the reservation is confirmed?</p>
+<p class="my-0">[[AUDIO class="nomediaplugin" What will the man do after the reservation is confirmed?]]</p>
+<div>{1:MCVS:=Send an e-mail #<span lang="en" class="multilang">Correct! He will send everyone an e-mail.</span><span lang="ja" class="multilang">正解です！男性は全員にメールを送ります。</span>
 ~Visit a restaurant #<span lang="en" class="multilang">Not quite. Nobody plans to visit it first. Listen to the last line.</span><span lang="ja" class="multilang">残念、不正解です。事前に店を訪れる予定はありません。最後の発言を聞いてください。</span>
 ~Call the caterer #<span lang="en" class="multilang">Not quite. The woman has already heard from the caterer. Listen to the last line.</span><span lang="ja" class="multilang">残念、不正解です。女性はすでに業者から連絡を受けています。最後の発言を聞いてください。</span>
-~Prepare a meeting room #<span lang="en" class="multilang">Not quite. The room is at the restaurant. Listen to the last line.</span><span lang="ja" class="multilang">残念、不正解です。部屋というのはレストランの部屋のことです。最後の発言を聞いてください。</span>}</p></div>
+~Prepare a meeting room #<span lang="en" class="multilang">Not quite. The room is at the restaurant. Listen to the last line.</span><span lang="ja" class="multilang">残念、不正解です。部屋というのはレストランの部屋のことです。最後の発言を聞いてください。</span>}</div></div></div>
 EOD
 ,
     ],
